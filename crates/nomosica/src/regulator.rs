@@ -646,6 +646,9 @@ impl Governor {
     pub fn add_rule(&mut self, mut rule: GovernedRule) -> Result<GovernedRule> {
         rule.state = LifecycleState::Added;
         self.store.with_immediate_tx(|tx| {
+            if read_rule(tx, &rule.rule_id)?.is_some_and(|existing| existing.pinned) {
+                return Err(NomosicaError::PinnedImmutable(rule.rule_id));
+            }
             upsert_rule(tx, &rule)?;
             Ok(rule)
         })
@@ -654,6 +657,9 @@ impl Governor {
     pub fn add_probe(&mut self, mut probe: GovernedProbe) -> Result<GovernedProbe> {
         probe.state = LifecycleState::Added;
         self.store.with_immediate_tx(|tx| {
+            if read_probe(tx, &probe.probe_id)?.is_some_and(|existing| existing.pinned) {
+                return Err(NomosicaError::PinnedImmutable(probe.probe_id));
+            }
             upsert_probe(tx, &probe)?;
             Ok(probe)
         })
@@ -679,8 +685,17 @@ impl Governor {
                 .ok_or_else(|| NomosicaError::NotFound(format!("proposal {proposal_id}")))?;
             let mut rule = read_rule(tx, &prop.rule_id)?
                 .ok_or_else(|| NomosicaError::NotFound(format!("rule {}", prop.rule_id)))?;
+            // Replaying confirmation must not reset later lifecycle changes.
+            // A request to pin can strengthen, but never weaken, an existing floor.
+            if prop.status == "confirmed" {
+                if pin_floor && !rule.pinned {
+                    rule.pinned = true;
+                    upsert_rule(tx, &rule)?;
+                }
+                return Ok(rule);
+            }
             rule.scope = GovernanceScope::Global;
-            rule.pinned = pin_floor;
+            rule.pinned |= pin_floor;
             rule.ttl_turns = None;
             rule.state = LifecycleState::Active;
             upsert_rule(tx, &rule)?;

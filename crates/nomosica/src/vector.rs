@@ -150,8 +150,9 @@ pub fn sketch_text(text: &str, dim: usize) -> Vec<f32> {
 
 fn accumulate_feature(acc: &mut [f32], bytes: &[u8], weight: f32) {
     let digest = Sha256::digest(bytes);
-    let h1 = u64::from_le_bytes(digest[0..8].try_into().unwrap());
-    let h2 = u64::from_le_bytes(digest[8..16].try_into().unwrap());
+    let words = digest.as_slice().as_chunks::<8>().0;
+    let h1 = u64::from_le_bytes(words[0]);
+    let h2 = u64::from_le_bytes(words[1]);
     let idx1 = (h1 as usize) % acc.len();
     let sign1 = if (h1 >> 63) == 0 { 1.0 } else { -1.0 };
     acc[idx1] += sign1 * weight;

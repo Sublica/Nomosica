@@ -6,3 +6,12 @@ members = ["crates/nomosica"]
 edition = "2024"
 rust-version = "1.95.0"
 license = "Apache-2.0"
+
+[workspace.lints.rust]
+unused_must_use = "deny"
+unsafe_code = "forbid"
+
+[workspace.lints.clippy]
+todo = "deny"
+unimplemented = "deny"
+dbg_macro = "deny"

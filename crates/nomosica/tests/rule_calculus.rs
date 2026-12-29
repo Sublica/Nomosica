@@ -394,4 +394,43 @@ fn vector_borrowing_and_async_global_promotion_flow() {
         .unwrap();
     assert_eq!(promoted.scope, GovernanceScope::Global);
     assert!(promoted.pinned);
+    for pin in [false, true, false] {
+        let again = gov
+            .confirm_promotion("promo.proven.pkg_guard", pin)
+            .unwrap();
+        assert!(again.pinned);
+        assert_eq!(again.state, LifecycleState::Active);
+        assert_eq!(again.scope, GovernanceScope::Global);
+    }
+}
+
+#[test]
+fn duplicate_registration_cannot_replace_a_pinned_rule_or_probe() {
+    let mut gov = test_gov();
+    let rule_id = "floor.no_destructive_git";
+    let probe_id = "probe.verification_delta";
+    let rule = gov.store.get_rule(rule_id).unwrap();
+    let probe = gov.store.get_probe(probe_id).unwrap();
+    for pinned in [false, true] {
+        let mut replacement = rule.clone();
+        replacement.pinned = pinned;
+        replacement.prompt_clause.clear();
+        assert!(
+            matches!(gov.add_rule(replacement),Err(NomosicaError::PinnedImmutable(id)) if id==rule_id)
+        );
+        let mut replacement = probe.clone();
+        replacement.pinned = pinned;
+        replacement.weight = 0.0;
+        assert!(
+            matches!(gov.add_probe(replacement),Err(NomosicaError::PinnedImmutable(id)) if id==probe_id)
+        );
+    }
+    let after = gov.store.get_rule(rule_id).unwrap();
+    assert!(after.pinned);
+    assert_eq!(after.state, LifecycleState::Active);
+    assert_eq!(after.prompt_clause, rule.prompt_clause);
+    let after = gov.store.get_probe(probe_id).unwrap();
+    assert!(after.pinned);
+    assert_eq!(after.state, LifecycleState::Active);
+    assert_eq!(after.weight, probe.weight);
 }
