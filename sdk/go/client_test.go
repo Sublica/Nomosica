@@ -7,7 +7,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	nomosica "github.com/Unka-Malloc/Nomosica/sdk/go"
+	nomosica "github.com/Sublica/Nomosica/sdk/go"
 )
 
 func testBinary(t *testing.T) string {
